@@ -3,6 +3,12 @@
 Controls `yolo26_rtsp.py` from a web dashboard and shows the live annotated
 feed at `http://<board-ip>:8080`.
 
+# Run the server using the below command
+
+```bash
+SCRIPT_PATH=/home/electron/yolo26/yolo26_rtsp.py node server.js
+```
+
 ## How it fits together
 
 ```
