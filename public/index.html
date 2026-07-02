@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>YOLO26s · Person Detection Console</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --bg: #0b0e0d;
+    --panel: #121815;
+    --panel-2: #161d19;
+    --line: #223028;
+    --text: #d9e6de;
+    --dim: #7f9187;
+    --accent: #4ee08f;   /* phosphor green — "scope is live" */
+    --accent-dim: #2b6b48;
+    --warn: #e0b34e;
+    --danger: #e0604e;
+    --mono: 'JetBrains Mono', ui-monospace, monospace;
+    --sans: 'Inter', system-ui, sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(1200px 600px at 15% -10%, rgba(78,224,143,0.05), transparent 60%),
+      var(--bg);
+    color:var(--text);
+    font-family:var(--sans);
+    min-height:100vh;
+  }
+  .wrap{max-width:1320px;margin:0 auto;padding:22px 22px 60px;}
+
+  header.top{
+    display:flex;align-items:baseline;justify-content:space-between;
+    padding-bottom:16px;margin-bottom:18px;border-bottom:1px solid var(--line);
+  }
+  header.top .brand{display:flex;align-items:baseline;gap:12px;}
+  header.top h1{
+    font-family:var(--mono);font-size:15px;letter-spacing:0.14em;
+    text-transform:uppercase;margin:0;color:var(--text);font-weight:700;
+  }
+  header.top .sub{font-family:var(--mono);font-size:11px;color:var(--dim);letter-spacing:0.04em;}
+  .status-pill{
+    font-family:var(--mono);font-size:11px;letter-spacing:0.06em;
+    padding:5px 10px;border-radius:3px;border:1px solid var(--line);
+    display:flex;align-items:center;gap:7px;text-transform:uppercase;
+  }
+  .status-pill .dot{width:7px;height:7px;border-radius:50%;background:var(--dim);}
+  .status-pill.live{border-color:var(--accent-dim);color:var(--accent);}
+  .status-pill.live .dot{background:var(--accent);box-shadow:0 0 8px var(--accent);animation:pulse 1.6s ease-in-out infinite;}
+  @keyframes pulse{0%,100%{opacity:1;}50%{opacity:0.35;}}
+
+  .grid{
+    display:grid;
+    grid-template-columns: 1.55fr 1fr;
+    gap:18px;
+  }
+  @media (max-width:980px){ .grid{grid-template-columns:1fr;} }
+
+  .panel{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:6px;
+    overflow:hidden;
+  }
+  .panel-head{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:10px 14px;border-bottom:1px solid var(--line);background:var(--panel-2);
+  }
+  .panel-head h2{
+    margin:0;font-family:var(--mono);font-size:11px;letter-spacing:0.12em;
+    text-transform:uppercase;color:var(--dim);font-weight:600;
+  }
+  .panel-body{padding:14px;}
+
+  /* ── live feed ─────────────────────────────────────────────────────── */
+  .feed-frame{
+    position:relative;background:#000;aspect-ratio:16/9;
+    display:flex;align-items:center;justify-content:center;overflow:hidden;
+  }
+  .feed-frame img{width:100%;height:100%;object-fit:contain;display:block;}
+  .feed-empty{font-family:var(--mono);font-size:12px;color:var(--dim);text-align:center;padding:20px;}
+  .feed-empty .big{font-size:22px;color:var(--accent-dim);display:block;margin-bottom:8px;}
+  .rec-badge{
+    position:absolute;top:10px;left:10px;font-family:var(--mono);font-size:10px;
+    background:rgba(0,0,0,0.55);border:1px solid var(--danger);color:var(--danger);
+    padding:3px 8px;border-radius:3px;letter-spacing:0.08em;display:none;align-items:center;gap:6px;
+  }
+  .rec-badge.on{display:flex;}
+  .rec-badge .dot{width:6px;height:6px;border-radius:50%;background:var(--danger);animation:pulse 1s ease-in-out infinite;}
+
+  /* ── stats strip ──────────────────────────────────────────────────── */
+  .stats-strip{
+    display:grid;grid-template-columns:repeat(4,1fr);gap:1px;
+    background:var(--line);border-top:1px solid var(--line);
+  }
+  .stat{background:var(--panel);padding:12px 14px;}
+  .stat .k{font-family:var(--mono);font-size:10px;color:var(--dim);text-transform:uppercase;letter-spacing:0.08em;}
+  .stat .v{font-family:var(--mono);font-size:20px;color:var(--text);margin-top:3px;font-weight:600;}
+  .stat .v.accent{color:var(--accent);}
+
+  /* ── form ─────────────────────────────────────────────────────────── */
+  label{display:block;font-family:var(--mono);font-size:10.5px;color:var(--dim);
+    text-transform:uppercase;letter-spacing:0.07em;margin:14px 0 6px;}
+  label:first-child{margin-top:0;}
+  input[type=text],input[type=number],select{
+    width:100%;background:#0d1310;border:1px solid var(--line);color:var(--text);
+    font-family:var(--mono);font-size:13px;padding:9px 10px;border-radius:4px;outline:none;
+  }
+  input[type=text]:focus,input[type=number]:focus,select:focus{border-color:var(--accent-dim);}
+  input::placeholder{color:#4a5850;}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+  .toggle-row{display:flex;align-items:center;gap:8px;margin-top:12px;}
+  .toggle-row input{width:auto;}
+  .toggle-row span{font-family:var(--mono);font-size:12px;color:var(--text);}
+
+  .seg{display:flex;border:1px solid var(--line);border-radius:4px;overflow:hidden;}
+  .seg button{
+    flex:1;background:var(--panel-2);color:var(--dim);border:none;padding:9px 10px;
+    font-family:var(--mono);font-size:11.5px;letter-spacing:0.04em;cursor:pointer;
+    text-transform:uppercase;border-right:1px solid var(--line);
+  }
+  .seg button:last-child{border-right:none;}
+  .seg button.active{background:var(--accent-dim);color:#08130d;font-weight:700;}
+
+  .fileinput{
+    display:flex;gap:8px;align-items:center;
+  }
+  .fileinput input[type=file]{
+    font-family:var(--mono);font-size:11px;color:var(--dim);flex:1;
+  }
+
+  .actions{display:flex;gap:10px;margin-top:18px;}
+  button.primary, button.stop{
+    font-family:var(--mono);font-size:12px;font-weight:700;letter-spacing:0.06em;
+    text-transform:uppercase;border-radius:4px;padding:11px 16px;border:1px solid transparent;
+    cursor:pointer;flex:1;transition:filter .12s ease;
+  }
+  button.primary{background:var(--accent);color:#06150d;}
+  button.primary:hover{filter:brightness(1.08);}
+  button.primary:disabled{background:var(--accent-dim);color:#0a1a12;cursor:not-allowed;}
+  button.stop{background:transparent;border-color:var(--danger);color:var(--danger);}
+  button.stop:hover{background:rgba(224,96,78,0.08);}
+  button.stop:disabled{opacity:0.35;cursor:not-allowed;}
+
+  .hint{font-family:var(--mono);font-size:10.5px;color:var(--dim);margin-top:6px;line-height:1.5;}
+  .errmsg{
+    font-family:var(--mono);font-size:11.5px;color:var(--danger);margin-top:10px;
+    padding:8px 10px;border:1px solid var(--danger);border-radius:4px;background:rgba(224,96,78,0.06);
+    display:none;
+  }
+  .errmsg.show{display:block;}
+
+  code{background:#0d1310;border:1px solid var(--line);border-radius:3px;padding:1px 5px;font-family:var(--mono);font-size:10px;}
+  button.linklike{
+    background:none;border:none;color:var(--accent);font-family:var(--mono);
+    font-size:11.5px;cursor:pointer;padding:0;text-decoration:underline;letter-spacing:0.03em;
+  }
+  button.linklike:hover{color:var(--text);}
+    display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:11px;
+    color:var(--accent);text-decoration:none;border:1px solid var(--accent-dim);border-radius:4px;
+    padding:6px 10px;margin-top:10px;
+  }
+  a.dl:hover{background:rgba(78,224,143,0.08);}
+
+  /* ── log console ──────────────────────────────────────────────────── */
+  .console{
+    background:#080b09;font-family:var(--mono);font-size:11.5px;line-height:1.6;
+    color:#9ec9ab;height:220px;overflow-y:auto;padding:10px 12px;white-space:pre-wrap;word-break:break-all;
+  }
+  .console .l{opacity:0.9;}
+  .console .l.err{color:var(--danger);}
+  .console::-webkit-scrollbar{width:8px;}
+  .console::-webkit-scrollbar-thumb{background:var(--line);border-radius:4px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div class="brand">
+      <h1>YOLO26s // Person Detection</h1>
+      <span class="sub">Khadas Electron · asnn NPU</span>
+    </div>
+    <div id="statusPill" class="status-pill"><span class="dot"></span><span id="statusText">Idle</span></div>
+  </header>
+
+  <div class="grid">
+    <!-- LEFT: live feed + stats -->
+    <div>
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Live Feed</h2>
+          <span id="feedRes" class="hint" style="margin:0;"></span>
+        </div>
+        <div class="feed-frame" id="feedFrame">
+          <div class="rec-badge" id="recBadge"><span class="dot"></span>REC</div>
+          <div class="feed-empty" id="feedEmpty">
+            <span class="big">◌</span>
+            Not running.<br />Configure a source on the right and hit Start.
+          </div>
+          <img id="feedImg" style="display:none;" alt="live detection feed" />
+        </div>
+        <div class="stats-strip">
+          <div class="stat"><div class="k">Persons</div><div class="v accent" id="statPersons">0</div></div>
+          <div class="stat"><div class="k">Scene</div><div class="v" id="statScene">—</div></div>
+          <div class="stat"><div class="k">Conf. threshold</div><div class="v" id="statConf">—</div></div>
+          <div class="stat"><div class="k">Updated</div><div class="v" id="statUpdated" style="font-size:13px;">—</div></div>
+        </div>
+      </div>
+
+      <div class="panel" style="margin-top:16px;">
+        <div class="panel-head"><h2>Process Log</h2></div>
+        <div class="console" id="console"></div>
+      </div>
+    </div>
+
+    <!-- RIGHT: controls -->
+    <div class="panel">
+      <div class="panel-head"><h2>Detector Configuration</h2></div>
+      <div class="panel-body">
+
+        <label>Source type</label>
+        <div class="seg" id="sourceSeg">
+          <button type="button" data-val="rtsp" class="active">RTSP</button>
+          <button type="button" data-val="file">Video path</button>
+          <button type="button" data-val="upload">Upload video</button>
+        </div>
+
+        <div id="srcRtsp">
+          <label>RTSP URL</label>
+          <input type="text" id="rtspUrl" placeholder="rtsp://user:pass@192.168.1.50:554/stream1" />
+          <label>Transport</label>
+          <div class="seg" id="transportSeg">
+            <button type="button" data-val="tcp" class="active">TCP</button>
+            <button type="button" data-val="udp">UDP</button>
+          </div>
+        </div>
+
+        <div id="srcFile" style="display:none;">
+          <label>Video file path (on the server)</label>
+          <input type="text" id="filePath" placeholder="/home/khadas/videos/lobby.mp4" />
+          <div class="toggle-row"><input type="checkbox" id="loopFile" /><span>Loop when it ends</span></div>
+        </div>
+
+        <div id="srcUpload" style="display:none;">
+          <label>Upload a video file</label>
+          <div class="fileinput"><input type="file" id="uploadInput" accept="video/*" /></div>
+          <div class="hint" id="uploadStatus">Not uploaded yet.</div>
+          <div class="toggle-row"><input type="checkbox" id="loopUpload" /><span>Loop when it ends</span></div>
+        </div>
+
+        <label>Model</label>
+        <select id="modelSelect">
+          <option value="">— loading models… —</option>
+        </select>
+        <div class="hint" id="modelHint">Scanned from the server's <code>models/</code> directory — each subfolder is one model (its <code>.nb</code> + <code>.so</code>).</div>
+
+        <div class="toggle-row" style="margin-top:10px;">
+          <button type="button" id="toggleAddModel" class="linklike">+ Add a new model</button>
+        </div>
+
+        <div id="addModelBox" style="display:none;border:1px dashed var(--line);border-radius:5px;padding:12px;margin-top:8px;">
+          <label>Model name</label>
+          <input type="text" id="newModelName" placeholder="e.g. krish" />
+          <div class="hint">Creates <code>models/&lt;name&gt;/&lt;name&gt;.nb</code> and <code>models/&lt;name&gt;/libnn_&lt;name&gt;.so</code> on the server.</div>
+
+          <label>.nb file</label>
+          <div class="fileinput"><input type="file" id="newModelNb" accept=".nb" /></div>
+
+          <label>.so file</label>
+          <div class="fileinput"><input type="file" id="newModelSo" accept=".so" /></div>
+
+          <div class="actions" style="margin-top:12px;">
+            <button class="primary" type="button" id="uploadModelBtn">Add model</button>
+          </div>
+          <div class="hint" id="modelUploadStatus"></div>
+        </div>
+
+        <div class="row2">
+          <div>
+            <label>Confidence</label>
+            <input type="number" id="conf" value="0.26" step="0.01" min="0.05" max="0.95" />
+          </div>
+          <div>
+            <label>NMS IoU</label>
+            <input type="number" id="nms" value="0.56" step="0.01" min="0.3" max="0.9" />
+          </div>
+        </div>
+        <div class="row2">
+          <div>
+            <label>Record FPS</label>
+            <input type="number" id="recordFps" value="15" step="1" min="1" max="30" />
+          </div>
+          <div>
+            <label>asnn level</label>
+            <select id="level">
+              <option value="0">0 (default)</option>
+              <option value="1">1</option>
+              <option value="2">2</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="toggle-row"><input type="checkbox" id="swapHeads" /><span>Swap NPU head order (diagnostic)</span></div>
+        <div class="toggle-row"><input type="checkbox" id="noSharpen" /><span>Disable sharpening</span></div>
+        <div class="toggle-row"><input type="checkbox" id="noDenoise" /><span>Disable denoising</span></div>
+        <div class="toggle-row"><input type="checkbox" id="noRecord" /><span>Disable output.mp4 recording</span></div>
+
+        <div class="errmsg" id="errBox"></div>
+
+        <div class="actions">
+          <button class="primary" id="startBtn">Start</button>
+          <button class="stop" id="stopBtn" disabled>Stop</button>
+        </div>
+
+        <a class="dl" id="dlLink" href="/download/output.mp4" target="_blank" style="display:none;">⬇ Download output.mp4</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>
