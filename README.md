@@ -55,17 +55,6 @@ node server.js
 
 Then open `http://<board-ip>:8080` from any browser on the same network.
 
-By default the server looks for `yolo26_rtsp.py` one directory up
-(`../yolo26_rtsp.py` relative to `server/`), and runs Python as `python3`.
-Override with env vars if needed:
-
-```bash
-PYTHON_BIN=/usr/bin/python3 \
-SCRIPT_PATH=/opt/detector/yolo26_rtsp.py \
-DASHBOARD_PORT=8080 \
-MJPEG_PORT=8090 \
-node server.js
-```
 
 ## Using the dashboard
 
